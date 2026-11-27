@@ -2,7 +2,7 @@
 
 Kick Google / manufacturer **tracking and bloat apps** off your Android phone or tablet — from a Windows PC, over USB, **no root, no unlocking**.
 
-- Animated banner, loading spinners and progress bars
+- Animated rainbow banner (press any key to skip), loading spinners and progress bars
 - One command to start — it **installs ADB by itself** if it isn't on your PC (official Google download)
 - **Scans** the device and shows a numbered list — pick with `1,3,5-9`, defaults are **pre-selected**
 - **Report** after every run: what was removed, what failed, what was already removed, what isn't on this device
@@ -87,6 +87,7 @@ See [`packages.csv`](packages.csv) — edit it to add your own. Pre-selected (`P
 .\kickthatout.ps1 -Action restore          # restore screen
 .\kickthatout.ps1 -Action health           # SIM / network / battery check
 .\kickthatout.ps1 -DryRun                  # show what would happen, change nothing
+.\kickthatout.ps1 -NoAnim                   # skip the banner animation
 .\kickthatout.ps1 -Serial ABC123           # choose a device when several are plugged in
 ```
 

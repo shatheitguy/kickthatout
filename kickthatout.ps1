@@ -16,12 +16,13 @@ param(
     [ValidateSet('menu', 'debloat', 'battery', 'restore', 'health')]
     [string]$Action = 'menu',
     [switch]$Auto,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$NoAnim
 )
 
 $ErrorActionPreference = 'Continue'
 $AppName     = 'KickThatOut'
-$Version     = '1.1.0'
+$Version     = '1.2.0'
 $Root        = $PSScriptRoot
 $ToolsDir    = Join-Path $Root 'platform-tools'
 $ReportDir   = Join-Path $Root 'reports'
@@ -81,22 +82,150 @@ $Font = @{
     'O' = @('  ___  ', ' / _ \ ', '| | | |', '| |_| |', ' \___/ ')
     'U' = @(' _   _ ', '| | | |', '| | | |', '| |_| |', ' \___/ ')
 }
-function Show-Banner {
-    $words  = @('KICK', 'THAT', 'OUT')
-    $colors = @('Cyan', 'White', 'Red')
-    Write-Host ''
-    for ($row = 0; $row -lt 5; $row++) {
+$BannerWords   = @('KICK', 'THAT', 'OUT')
+$BannerColors  = @('Cyan', 'White', 'Red')
+$Rainbow       = @('Red', 'Yellow', 'Green', 'Cyan', 'Blue', 'Magenta')
+$BannerTagline = "$AppName v$Version  -  kick trackers & bloat off your Android. No root."
+
+# Builds the 5 text rows plus, for every column, which word it belongs to (-1 = gap)
+function Get-BannerData {
+    $rows = @('', '', '', '', '')
+    $map = New-Object System.Collections.Generic.List[int]
+    for ($w = 0; $w -lt $BannerWords.Count; $w++) {
+        foreach ($ch in $BannerWords[$w].ToCharArray()) {
+            $g = $Font[[string]$ch]
+            for ($r = 0; $r -lt 5; $r++) { $rows[$r] += $g[$r] }
+            for ($k = 0; $k -lt $g[0].Length; $k++) { $map.Add($w) }
+        }
+        if ($w -lt $BannerWords.Count - 1) {
+            for ($r = 0; $r -lt 5; $r++) { $rows[$r] += ' ' }
+            $map.Add(-1)
+        }
+    }
+    return @{ Rows = $rows; Map = $map.ToArray() }
+}
+
+# Draws the banner rows (only the first $Upto columns) using $ColorOf(column) -> colour name
+function Write-BannerFrame($Data, [int]$Upto, [scriptblock]$ColorOf, [int]$Top) {
+    for ($r = 0; $r -lt 5; $r++) {
+        [Console]::SetCursorPosition(0, $Top + $r)
         Write-Host -NoNewline ' '
-        for ($w = 0; $w -lt $words.Count; $w++) {
-            $line = ''
-            foreach ($ch in $words[$w].ToCharArray()) { $line += $Font[[string]$ch][$row] }
-            Write-Host -NoNewline ($line + ' ') -ForegroundColor $colors[$w]
+        $row = $Data.Rows[$r]
+        $n = [Math]::Min($Upto, $row.Length)
+        $i = 0
+        while ($i -lt $n) {
+            $c = & $ColorOf $i
+            $j = $i + 1
+            while ($j -lt $n -and (& $ColorOf $j) -eq $c) { $j++ }
+            Write-Host -NoNewline $row.Substring($i, $j - $i) -ForegroundColor $c
+            $i = $j
+        }
+        if ($n -lt $row.Length) { Write-Host -NoNewline (' ' * ($row.Length - $n)) }
+    }
+}
+
+function Test-KeySkip {
+    try { if ([Console]::KeyAvailable) { [void][Console]::ReadKey($true); return $true } } catch { }
+    return $false
+}
+
+function Show-Banner {
+    $data = Get-BannerData
+    $final = { param($i) $m = $data.Map[$i]; if ($m -lt 0) { 'Gray' } else { $BannerColors[$m] } }
+
+    $canAnimate = $true
+    try {
+        if ([Console]::IsOutputRedirected -or [Console]::WindowWidth -lt 80) { $canAnimate = $false }
+    } catch { $canAnimate = $false }
+    if ($NoAnim -or $Auto) { $canAnimate = $false }
+
+    if (-not $canAnimate) {
+        # simple static banner
+        Write-Host ''
+        for ($r = 0; $r -lt 5; $r++) {
+            Write-Host -NoNewline ' '
+            $row = $data.Rows[$r]; $i = 0
+            while ($i -lt $row.Length) {
+                $c = & $final $i; $j = $i + 1
+                while ($j -lt $row.Length -and (& $final $j) -eq $c) { $j++ }
+                Write-Host -NoNewline $row.Substring($i, $j - $i) -ForegroundColor $c
+                $i = $j
+            }
+            Write-Host ''
         }
         Write-Host ''
-        Start-Sleep -Milliseconds 55
+        Write-Host "   $BannerTagline" -ForegroundColor Gray
+        return
     }
-    Write-Host ''
-    Write-Host "   $AppName v$Version  -  kick trackers & bloat off your Android. No root." -ForegroundColor Gray
+
+    $width = $data.Rows[0].Length
+    try { [Console]::CursorVisible = $false } catch { }
+    Write-Host ("`n" * 9)
+    $top = [Console]::CursorTop - 9
+    $skip = $false
+
+    # 1) rainbow wipe-in, left to right
+    $shift = 0
+    $rainbowFx = { param($i) $Rainbow[([int][Math]::Floor($i / 5) + $shift) % $Rainbow.Count] }
+    for ($c = 0; $c -le $width -and -not $skip; $c += 4) {
+        Write-BannerFrame $data $c $rainbowFx $top
+        Start-Sleep -Milliseconds 12
+        $skip = Test-KeySkip
+    }
+
+    # 2) rainbow shimmer sweeping across
+    for ($f = 0; $f -lt 14 -and -not $skip; $f++) {
+        $shift = $Rainbow.Count * 10 - $f
+        Write-BannerFrame $data $width $rainbowFx $top
+        Start-Sleep -Milliseconds 45
+        $skip = Test-KeySkip
+    }
+
+    # 3) white flash, then settle into the final colours
+    if (-not $skip) {
+        Write-BannerFrame $data $width { 'White' } $top
+        Start-Sleep -Milliseconds 90
+    }
+    Write-BannerFrame $data $width $final $top
+
+    # 4) a little guy kicks the bloat off the screen
+    $y = $top + 6
+    $box = '[BLOAT]'
+    $maxX = [Math]::Min([Console]::WindowWidth - 2, 78)
+    if (-not $skip) {
+        for ($x = 1; $x -le 9 -and -not $skip; $x++) {
+            [Console]::SetCursorPosition(0, $y)
+            Write-Host -NoNewline ((' ' * $x) + '(o_o)') -ForegroundColor Yellow
+            Write-Host -NoNewline (' ' * (16 - $x - 5))
+            Write-Host -NoNewline $box -ForegroundColor Red
+            Start-Sleep -Milliseconds 45
+            $skip = Test-KeySkip
+        }
+        $bx = 17
+        while ($bx + $box.Length -lt $maxX -and -not $skip) {
+            [Console]::SetCursorPosition(0, $y)
+            Write-Host -NoNewline ((' ' * 9) + "(>'o')>") -ForegroundColor Yellow
+            Write-Host -NoNewline (' ' + ('~' * [Math]::Max(0, $bx - 17))) -ForegroundColor DarkGray
+            Write-Host -NoNewline $box -ForegroundColor Red
+            $bx += 4
+            Start-Sleep -Milliseconds 25
+            $skip = Test-KeySkip
+        }
+    }
+    [Console]::SetCursorPosition(0, $y)
+    Write-Host -NoNewline (' ' * $maxX)
+    [Console]::SetCursorPosition(0, $y)
+    Write-Host -NoNewline "         (^o^)/ " -ForegroundColor Yellow
+    Write-Host -NoNewline 'bloat kicked out!' -ForegroundColor Green
+
+    # 5) tagline types itself out
+    [Console]::SetCursorPosition(3, $top + 8)
+    foreach ($ch in $BannerTagline.ToCharArray()) {
+        Write-Host -NoNewline $ch -ForegroundColor Gray
+        if (-not $skip) { Start-Sleep -Milliseconds 6 }
+    }
+    [Console]::SetCursorPosition(0, $top + 9)
+    try { [Console]::CursorVisible = $true } catch { }
 }
 
 function Ask([string]$prompt, [string]$default = '') {
