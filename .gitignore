@@ -1,0 +1,4 @@
+# downloaded by the tool
+platform-tools/
+# per-device reports (contain device serial numbers)
+reports/

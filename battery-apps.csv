@@ -1,0 +1,20 @@
+Package,Name,Preselect,Notes
+com.instagram.android,Instagram,Y,
+com.facebook.katana,Facebook,Y,
+org.telegram.messenger,Telegram,Y,Notifications may be delayed
+com.facebook.orca,Messenger,N,Notifications may be delayed
+com.facebook.lite,Facebook Lite,N,
+com.zhiliaoapp.musically,TikTok,N,
+com.ss.android.ugc.trill,TikTok (Asia),N,
+com.snapchat.android,Snapchat,N,
+com.twitter.android,X (Twitter),N,
+com.einnovation.temu,Temu,N,
+com.zzkko,SHEIN,N,
+in.amazon.mShop.android.shopping,Amazon Shopping,N,
+com.amazon.mShop.android.shopping,Amazon Shopping,N,
+com.flipkart.android,Flipkart,N,
+com.noon.buyerapp,noon,N,
+com.linkedin.android,LinkedIn,N,
+com.pinterest,Pinterest,N,
+com.whatsapp,WhatsApp,N,Not recommended - messages arrive late
+com.whatsapp.w4b,WhatsApp Business,N,Not recommended - messages arrive late

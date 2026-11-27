@@ -1,0 +1,71 @@
+Package,Name,Category,Preselect,Risk,Notes
+com.google.android.adservices.api,Google Ad Services (Privacy Sandbox),Google tracking,Y,safe,Ad targeting APIs
+com.google.android.ondevicepersonalization.services,On-device personalization,Google tracking,Y,safe,Ad personalization
+com.google.android.federatedcompute,Federated compute,Google tracking,Y,safe,Trains Google models on your data
+com.google.mainline.adservices,Ad services module,Google tracking,Y,safe,
+com.google.mainline.telemetry,Telemetry module,Google tracking,Y,safe,
+com.google.android.feedback,Google Feedback,Google tracking,Y,safe,Usage / feedback reports
+com.google.android.gms.location.history,Location History (Timeline),Google tracking,Y,safe,
+com.google.android.safetycore,Android System SafetyCore,Google tracking,Y,safe,On-device image scanning
+com.google.ambient.streaming,Cross-device streaming,Google tracking,Y,safe,
+com.google.android.apps.turbo,Device Health Services,Google tracking,Y,safe,Sends battery stats; adaptive battery estimates stop
+com.google.android.partnersetup,Google Partner Setup,Google tracking,Y,safe,Partner / search client IDs
+com.google.android.apps.restore,Google Restore,Google tracking,Y,safe,Only used during first setup
+com.google.android.onetimeinitializer,One Time Init,Google tracking,Y,safe,Only used during first setup
+com.google.android.apps.docs,Google Drive,Google apps,Y,safe,Files stay online; WhatsApp backup still works
+com.google.android.videos,Google TV,Google apps,Y,safe,
+com.google.android.apps.googleassistant,Google Assistant,Google apps,Y,safe,
+com.android.hotwordenrollment.okgoogle,"""OK Google"" hotword",Google apps,Y,safe,
+com.android.hotwordenrollment.xgoogle,"""Hey Google"" hotword",Google apps,Y,safe,
+com.google.android.apps.tachyon,Google Meet,Google apps,Y,safe,Video-call button in Phone app goes away
+com.google.android.apps.photos,Google Photos,Google apps,Y,caution,Often the only gallery - install Fossify Gallery
+com.google.android.googlequicksearchbox,Google app (search / Discover),Google apps,Y,caution,Home-screen search bar and Lens stop working
+com.google.android.apps.bard,Gemini,Google apps,Y,safe,
+com.google.android.apps.nbu.files,Files by Google,Google apps,Y,caution,Built-in system Files app remains
+com.google.android.apps.kids.home,Kids Space,Google apps,Y,safe,
+com.google.android.apps.safetyhub,Personal Safety,Google apps,Y,caution,Crash detection / emergency sharing - keep on phones if wanted
+com.google.android.as,Android System Intelligence,Google optional,N,caution,Live Caption / smart replies stop
+com.google.android.as.oss,Private Compute Services,Google optional,N,caution,
+com.google.android.apps.wellbeing,Digital Wellbeing,Google optional,N,safe,
+com.android.chrome,Chrome,Google optional,N,safe,Install another browser first
+com.google.android.youtube,YouTube,Google optional,N,safe,
+com.google.android.apps.youtube.music,YouTube Music,Google optional,N,safe,
+com.google.android.gm,Gmail,Google optional,N,safe,
+com.google.android.apps.maps,Google Maps,Google optional,N,safe,
+com.google.android.apps.chromecast.app,Google Home,Google optional,N,safe,
+com.google.android.projection.gearhead,Android Auto,Google optional,N,safe,
+com.google.android.calendar,Google Calendar,Google optional,N,safe,
+com.motorola.bug2go,Moto Bug2Go (bug report uploader),Motorola,Y,safe,
+com.motorola.android.nativedropboxagent,Moto crash log agent,Motorola,Y,safe,
+com.motorola.help.extlog,Moto help logging,Motorola,Y,safe,
+com.motorola.lifetimedata,Moto lifetime usage data,Motorola,Y,safe,
+com.motorola.wifi.motowifimetrics,Moto Wi-Fi metrics,Motorola,Y,safe,
+com.motorola.demo,Retail demo mode,Motorola,Y,safe,
+com.motorola.genie,Moto Device Help,Motorola,Y,safe,
+com.motorola.help,Moto Help,Motorola,Y,safe,
+com.motorola.gamemode,Moto Gametime,Motorola,Y,safe,
+com.motorola.mobiledesktop,Smart Connect,Motorola,Y,safe,
+com.motorola.mobiledesktop.core,Smart Connect service,Motorola,Y,safe,
+com.motorola.motcameradesktop,Smart Connect webcam,Motorola,Y,safe,
+com.motorola.playautoinstallext,Play auto-installs (promo apps),Motorola,Y,safe,
+com.dti.motorola,Digital Turbine app installer,Motorola,Y,safe,Adware installer
+com.lenovo.ue.device,Lenovo User Experience program,Lenovo,Y,safe,Telemetry
+com.tblenovo.ue.config,Lenovo UE config,Lenovo,Y,safe,Telemetry
+com.tblenovo.tabpushout,Lenovo promo push notifications,Lenovo,Y,safe,
+com.tblenovo.lenovowhatsnew,Lenovo What's New,Lenovo,Y,safe,
+com.lmsa.app.lmsapad,Lenovo PC assistant companion,Lenovo,Y,safe,
+com.debug.loggerui,MediaTek debug logger,Lenovo,Y,safe,
+com.aura.oobe.lenovo,Aura app promotions (Lenovo),Lenovo,Y,safe,Adware installer
+com.discovery.oobe,Discovery app promotions,Lenovo,Y,safe,Adware installer
+com.opera.preinstall,Opera preinstall stub,Lenovo,Y,safe,
+com.facebook.appmanager,Facebook App Manager (hidden),Adware & 3rd-party,Y,safe,Facebook / Instagram apps keep working
+com.facebook.services,Facebook Services (hidden),Adware & 3rd-party,Y,safe,
+com.facebook.system,Facebook App Installer (hidden),Adware & 3rd-party,Y,safe,
+com.glance.lockscreenM,Glance lock-screen ads,Adware & 3rd-party,Y,safe,
+com.taboola.mip,Taboola news feed ads,Adware & 3rd-party,Y,safe,
+com.inmobi.installer,InMobi app installer,Adware & 3rd-party,Y,safe,
+com.ironsource.appcloud.oobe.hutchison,ironSource app installer,Adware & 3rd-party,Y,safe,
+com.indus.appstore,Indus App Store,Adware & 3rd-party,Y,safe,
+com.amazon.appmanager,Amazon App Manager,Adware & 3rd-party,Y,safe,Some phones block removal
+com.aura.oobe.motorola,Aura app promotions (Motorola),Adware & 3rd-party,Y,safe,Adware installer
+com.aura.oobe.vodafone,Aura app promotions (Vodafone),Adware & 3rd-party,Y,safe,Adware installer

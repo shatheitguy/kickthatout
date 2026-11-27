@@ -1,0 +1,4 @@
+# Windows scripts keep CRLF, also in GitHub's ZIP download
+*.cmd eol=crlf
+*.ps1 eol=crlf
+*.csv eol=crlf
