@@ -1,14 +1,14 @@
 <#
-  adb-debloat
-  Remove Google / OEM tracking and bloat apps from Android over ADB. No root.
+  KickThatOut
+  Kick Google / OEM tracking and bloat apps from Android over ADB. No root.
   Every removal is "uninstall for current user" and can be restored at any time.
 
   Usage:
-    .\debloat.ps1                         interactive menu
-    .\debloat.ps1 -Action debloat         go straight to the remove screen
-    .\debloat.ps1 -Action debloat -Auto   remove the pre-selected apps, no questions
-    .\debloat.ps1 -DryRun                 show what would happen, change nothing
-    .\debloat.ps1 -Serial ABC123          pick a device when several are connected
+    .\kickthatout.ps1                         interactive menu
+    .\kickthatout.ps1 -Action debloat         go straight to the remove screen
+    .\kickthatout.ps1 -Action debloat -Auto   remove the pre-selected apps, no questions
+    .\kickthatout.ps1 -DryRun                 show what would happen, change nothing
+    .\kickthatout.ps1 -Serial ABC123          pick a device when several are connected
 #>
 [CmdletBinding()]
 param(
@@ -20,7 +20,8 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$Version     = '1.0.0'
+$AppName     = 'KickThatOut'
+$Version     = '1.1.0'
 $Root        = $PSScriptRoot
 $ToolsDir    = Join-Path $Root 'platform-tools'
 $ReportDir   = Join-Path $Root 'reports'
@@ -40,6 +41,63 @@ function Write-Ok([string]$t)   { Write-Host "  [OK] $t" -ForegroundColor Green 
 function Write-Warn2([string]$t){ Write-Host "  [!]  $t" -ForegroundColor Yellow }
 function Write-Err2([string]$t) { Write-Host "  [X]  $t" -ForegroundColor Red }
 function Write-Info([string]$t) { Write-Host "  $t" -ForegroundColor Gray }
+
+# ---------------------------------------------------------------- animations
+# Bouncing-bar spinner shown until $Done returns $true.
+function Wait-WithSpinner([string]$Message, [scriptblock]$Done) {
+    $w = 12; $blk = 4; $pos = 0; $dir = 1; $sw = [Diagnostics.Stopwatch]::StartNew()
+    $dots = @('   ', '.  ', '.. ', '...')
+    try { [Console]::CursorVisible = $false } catch { }
+    while (-not (& $Done)) {
+        $bar = (' ' * $pos) + ('=' * $blk) + (' ' * ($w - $blk - $pos))
+        $d = $dots[[int]($sw.ElapsedMilliseconds / 300) % 4]
+        Write-Host -NoNewline ("`r  [{0}] {1}{2} {3,4:N1}s " -f $bar, $Message, $d, $sw.Elapsed.TotalSeconds) -ForegroundColor Cyan
+        $pos += $dir
+        if ($pos -ge ($w - $blk) -or $pos -le 0) { $dir = -$dir }
+        Start-Sleep -Milliseconds 70
+    }
+    Write-Host -NoNewline ("`r" + (' ' * ([Math]::Min(100, $Message.Length + 34))) + "`r")
+    try { [Console]::CursorVisible = $true } catch { }
+}
+
+# Progress bar line: [#########.........]  45%  9/20  label
+function Write-ProgressLine([int]$Done, [int]$Total, [string]$Label) {
+    $w = 24
+    $fill = if ($Total -gt 0) { [int][Math]::Round($w * $Done / $Total) } else { 0 }
+    $pct  = if ($Total -gt 0) { [int](100 * $Done / $Total) } else { 0 }
+    $lab  = if ($Label.Length -gt 34) { $Label.Substring(0, 33) + '~' } else { $Label.PadRight(34) }
+    Write-Host -NoNewline ("`r  [{0}{1}] {2,3}%  {3}/{4}  {5}" -f ('#' * $fill), ('.' * ($w - $fill)), $pct, $Done, $Total, $lab) -ForegroundColor Cyan
+}
+function Clear-Line { Write-Host -NoNewline ("`r" + (' ' * 90) + "`r") }
+
+# Banner: "KICK THAT OUT" drawn row by row, one colour per word
+$Font = @{
+    'K' = @(' _  __', '| |/ /', '| '' / ', '| . \ ', '|_|\_\')
+    'I' = @(' ___ ', '|_ _|', ' | | ', ' | | ', '|___|')
+    'C' = @('  ____ ', ' / ___|', '| |    ', '| |___ ', ' \____|')
+    'T' = @(' _____ ', '|_   _|', '  | |  ', '  | |  ', '  |_|  ')
+    'H' = @(' _   _ ', '| | | |', '| |_| |', '|  _  |', '|_| |_|')
+    'A' = @('    _    ', '   / \   ', '  / _ \  ', ' / ___ \ ', '/_/   \_\')
+    'O' = @('  ___  ', ' / _ \ ', '| | | |', '| |_| |', ' \___/ ')
+    'U' = @(' _   _ ', '| | | |', '| | | |', '| |_| |', ' \___/ ')
+}
+function Show-Banner {
+    $words  = @('KICK', 'THAT', 'OUT')
+    $colors = @('Cyan', 'White', 'Red')
+    Write-Host ''
+    for ($row = 0; $row -lt 5; $row++) {
+        Write-Host -NoNewline ' '
+        for ($w = 0; $w -lt $words.Count; $w++) {
+            $line = ''
+            foreach ($ch in $words[$w].ToCharArray()) { $line += $Font[[string]$ch][$row] }
+            Write-Host -NoNewline ($line + ' ') -ForegroundColor $colors[$w]
+        }
+        Write-Host ''
+        Start-Sleep -Milliseconds 55
+    }
+    Write-Host ''
+    Write-Host "   $AppName v$Version  -  kick trackers & bloat off your Android. No root." -ForegroundColor Gray
+}
 
 function Ask([string]$prompt, [string]$default = '') {
     if ($Auto) { return $default }
@@ -77,11 +135,18 @@ function Install-Adb {
     $zip = Join-Path $env:TEMP ('platform-tools-{0}.zip' -f [guid]::NewGuid().ToString('N'))
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $ProgressPreference = 'SilentlyContinue'
-        Write-Info "Downloading $url"
-        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-        Write-Info 'Extracting...'
-        Expand-Archive -Path $zip -DestinationPath $Root -Force
+        Write-Info "Source: $url"
+        $wc = New-Object System.Net.WebClient
+        $task = $wc.DownloadFileTaskAsync($url, $zip)
+        Wait-WithSpinner 'Downloading ADB' { $task.IsCompleted }
+        if ($task.IsFaulted) { throw $task.Exception.InnerException }
+        $wc.Dispose()
+        Write-Ok ('Downloaded ({0:N1} MB)' -f ((Get-Item $zip).Length / 1MB))
+        $ps = [powershell]::Create().AddScript({ param($z, $d) $ProgressPreference = 'SilentlyContinue'; Expand-Archive -Path $z -DestinationPath $d -Force }).AddArgument($zip).AddArgument($Root)
+        $h = $ps.BeginInvoke()
+        Wait-WithSpinner 'Extracting' { $h.IsCompleted }
+        $ps.EndInvoke($h) | Out-Null
+        $ps.Dispose()
     } catch {
         Write-Err2 "Download failed: $($_.Exception.Message)"
         return $null
@@ -94,18 +159,30 @@ function Install-Adb {
     return $null
 }
 
-# Run adb (no device) - returns string lines
-function Invoke-AdbRaw {
-    $out = & $script:Adb @args 2>&1
-    return @($out | ForEach-Object { "$_".TrimEnd() })
+# Run adb with a list of arguments. With -Message, shows a spinner while it runs.
+function Invoke-Adb([string[]]$AdbArgs, [string]$Message = '') {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $script:Adb
+    $psi.Arguments = (@($AdbArgs | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })) -join ' '
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    if ($Message) { Wait-WithSpinner $Message { $p.HasExited } }
+    $p.WaitForExit()
+    $text = $outTask.Result + $errTask.Result
+    return @($text -split "`r?`n" | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' })
 }
+function Invoke-AdbRaw { return Invoke-Adb -AdbArgs $args }
 # Run a shell command on the selected device - one string, returns string lines
-function Sh([string]$command) {
-    $out = & $script:Adb -s $script:Dev.Serial shell $command 2>&1
-    return @($out | ForEach-Object { "$_".TrimEnd() })
+function Sh([string]$command, [string]$Message = '') {
+    return Invoke-Adb -AdbArgs @('-s', $script:Dev.Serial, 'shell', $command) -Message $Message
 }
-function Get-Pkgs([string]$flags = '') {
-    return @(Sh "pm list packages $flags --user 0" |
+function Get-Pkgs([string]$flags = '', [string]$Message = '') {
+    return @(Sh "pm list packages $flags --user 0" $Message |
         Where-Object { $_ -like 'package:*' } |
         ForEach-Object { $_.Substring(8).Trim() })
 }
@@ -159,7 +236,7 @@ function Select-Device {
         }
 
         $script:Dev = [pscustomobject]@{ Serial = $chosen.Serial; Maker = ''; Model = ''; Android = '' }
-        $info = Sh 'getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release'
+        $info = Sh 'getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release' 'Reading device info'
         if ($info.Count -ge 3) {
             $script:Dev.Maker = $info[0]; $script:Dev.Model = $info[1]; $script:Dev.Android = $info[2]
         }
@@ -234,7 +311,7 @@ function Save-Report([string]$kind, [string[]]$body) {
     $safe = ('{0}_{1}' -f $script:Dev.Maker, $script:Dev.Model) -replace '[^A-Za-z0-9_-]', ''
     $path = Join-Path $ReportDir ('{0}_{1}_{2}.txt' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $kind, $safe)
     $head = @(
-        "adb-debloat $Version - $kind report",
+        "$AppName $Version - $kind report",
         "Date:    $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
         "Device:  $($script:Dev.Maker) $($script:Dev.Model) (Android $($script:Dev.Android))",
         "Serial:  $($script:Dev.Serial)"
@@ -254,9 +331,8 @@ function Save-Report([string]$kind, [string[]]$body) {
 function Invoke-Debloat {
     if (-not (Test-Path $CatalogPath)) { Write-Err2 "packages.csv not found next to the script."; return }
     $catalog = @(Import-Csv $CatalogPath)
-    Write-Info 'Scanning apps on the device...'
-    $installed = @{}; foreach ($p in (Get-Pkgs '')) { $installed[$p] = $true }
-    $known     = @{}; foreach ($p in (Get-Pkgs '-u')) { $known[$p] = $true }
+    $installed = @{}; foreach ($p in (Get-Pkgs '' 'Scanning installed apps')) { $installed[$p] = $true }
+    $known     = @{}; foreach ($p in (Get-Pkgs '-u' 'Checking removed apps')) { $known[$p] = $true }
 
     $items = @(); $already = @(); $missing = @()
     foreach ($c in $catalog) {
@@ -275,19 +351,23 @@ function Invoke-Debloat {
 
     $chosen = @()
     if ($items.Count -gt 0) {
-        $sel = Select-Items $items "REMOVE apps - $($script:Dev.Maker) $($script:Dev.Model)" 'remove selected'
+        $sel = Select-Items $items "KICK OUT apps - $($script:Dev.Maker) $($script:Dev.Model)" 'kick them out'
         if ($null -eq $sel) { return }
         $chosen = @($sel)
-        if ($chosen.Count -gt 0 -and -not (Confirm-Yes "Remove $($chosen.Count) app(s) now?")) { return }
+        if ($chosen.Count -gt 0 -and -not (Confirm-Yes "Kick out $($chosen.Count) app(s) now?")) { return }
     }
 
-    $removed = @(); $failed = @()
+    $removed = @(); $failed = @(); $n = 0
     foreach ($it in $chosen) {
-        if ($DryRun) { $r = 'Success (dry run)' }
+        Write-ProgressLine $n $chosen.Count "Kicking out $($it.Label)"
+        if ($DryRun) { Start-Sleep -Milliseconds 120; $r = 'Success (dry run)' }
         else { $r = (Sh "pm uninstall -k --user 0 $($it.Package)") -join ' ' }
+        $n++
+        Clear-Line
         if ($r -match 'Success') { $removed += $it; Write-Ok $it.Label }
         else { $failed += "$($it.Label)  [$($it.Package)]  -> $r"; Write-Err2 "$($it.Label): $r" }
     }
+    if ($chosen.Count -gt 0) { Write-ProgressLine $n $chosen.Count 'Done'; Write-Host '' }
 
     if (-not $DryRun -and @($removed | Where-Object { $_.Package -eq 'com.google.android.googlequicksearchbox' }).Count -gt 0) {
         Sh 'cmd role clear-role-holders android.app.role.ASSISTANT' | Out-Null
@@ -296,7 +376,7 @@ function Invoke-Debloat {
 
     $kept = @($items | Where-Object { -not $_.Selected })
     $body  = @()
-    $body += New-Section 'REMOVED' ($removed | ForEach-Object { "$($_.Label)  [$($_.Package)]" })
+    $body += New-Section 'KICKED OUT' ($removed | ForEach-Object { "$($_.Label)  [$($_.Package)]" })
     $body += New-Section 'FAILED' $failed
     $body += New-Section 'ALREADY REMOVED EARLIER' ($already | ForEach-Object { "$($_.Name)  [$($_.Package)]" })
     $body += New-Section 'NOT FOUND ON THIS DEVICE' ($missing | ForEach-Object { "$($_.Name)  [$($_.Package)]" })
@@ -309,13 +389,12 @@ function Invoke-Debloat {
 function Invoke-Battery {
     $presets = @{}
     if (Test-Path $BatteryPath) { foreach ($b in (Import-Csv $BatteryPath)) { $presets[$b.Package] = $b } }
-    $apps = @(Get-Pkgs '-3' | Sort-Object)
+    $apps = @(Get-Pkgs '-3' 'Scanning installed apps' | Sort-Object)
     if ($apps.Count -eq 0) { Write-Warn2 'No user-installed apps found.'; return }
 
-    Write-Info 'Reading current background settings...'
     $state = @{}
     $cmd = 'for p in ' + ($apps -join ' ') + '; do echo $p $(cmd appops get $p RUN_ANY_IN_BACKGROUND); done'
-    foreach ($l in (Sh $cmd)) {
+    foreach ($l in (Sh $cmd 'Reading background settings')) {
         $parts = $l -split '\s+', 2
         if ($parts.Count -ge 1 -and $parts[0]) { $state[$parts[0]] = ($l -match 'RUN_ANY_IN_BACKGROUND: ignore') }
     }
@@ -346,13 +425,20 @@ function Invoke-Battery {
     if (-not (Confirm-Yes "Restrict $($toRestrict.Count), allow $($toAllow.Count) app(s)?")) { return }
 
     $done = @(); $allowed = @(); $failed = @()
+    $total = $toRestrict.Count + $toAllow.Count; $n = 0
     foreach ($it in $toRestrict) {
+        Write-ProgressLine $n $total "Restricting $($it.Label)"; $n++
+        if ($DryRun) { Start-Sleep -Milliseconds 120 }
+        Clear-Line
         if (-not $DryRun) { Sh "cmd appops set $($it.Package) RUN_ANY_IN_BACKGROUND ignore; am set-standby-bucket $($it.Package) restricted" | Out-Null }
         $ok = $DryRun -or ((Sh "cmd appops get $($it.Package) RUN_ANY_IN_BACKGROUND") -join ' ') -match 'ignore'
         if ($ok) { $done += "$($it.Label)  [$($it.Package)]"; Write-Ok "Restricted: $($it.Label)" }
         else { $failed += "$($it.Label)  [$($it.Package)]"; Write-Err2 "Failed: $($it.Label)" }
     }
     foreach ($it in $toAllow) {
+        Write-ProgressLine $n $total "Allowing $($it.Label)"; $n++
+        if ($DryRun) { Start-Sleep -Milliseconds 120 }
+        Clear-Line
         if (-not $DryRun) { Sh "cmd appops set $($it.Package) RUN_ANY_IN_BACKGROUND allow; am set-standby-bucket $($it.Package) active" | Out-Null }
         $ok = $DryRun -or ((Sh "cmd appops get $($it.Package) RUN_ANY_IN_BACKGROUND") -join ' ') -notmatch 'ignore'
         if ($ok) { $allowed += "$($it.Label)  [$($it.Package)]"; Write-Ok "Allowed: $($it.Label)" }
@@ -371,9 +457,8 @@ function Invoke-Battery {
 function Invoke-Restore {
     $names = @{}; $cats = @{}
     if (Test-Path $CatalogPath) { foreach ($c in (Import-Csv $CatalogPath)) { $names[$c.Package] = $c.Name; $cats[$c.Package] = $c.Category } }
-    Write-Info 'Looking for removed apps...'
-    $installed = @{}; foreach ($p in (Get-Pkgs '')) { $installed[$p] = $true }
-    $removedPk = @(Get-Pkgs '-u' | Where-Object { -not $installed.ContainsKey($_) } | Sort-Object)
+    $installed = @{}; foreach ($p in (Get-Pkgs '' 'Scanning installed apps')) { $installed[$p] = $true }
+    $removedPk = @(Get-Pkgs '-u' 'Looking for removed apps' | Where-Object { -not $installed.ContainsKey($_) } | Sort-Object)
     if ($removedPk.Count -eq 0) { Write-Ok 'No removed apps found - nothing to restore.'; return }
 
     $items = @()
@@ -389,10 +474,12 @@ function Invoke-Restore {
     if ($chosen.Count -eq 0) { Write-Info 'Nothing selected.'; return }
     if (-not (Confirm-Yes "Restore $($chosen.Count) app(s)?")) { return }
 
-    $ok = @(); $failed = @()
+    $ok = @(); $failed = @(); $n = 0
     foreach ($it in $chosen) {
-        if ($DryRun) { $r = 'installed for user (dry run)' }
+        Write-ProgressLine $n $chosen.Count "Restoring $($it.Label)"; $n++
+        if ($DryRun) { Start-Sleep -Milliseconds 120; $r = 'installed for user (dry run)' }
         else { $r = (Sh "cmd package install-existing --user 0 $($it.Package)") -join ' ' }
+        Clear-Line
         if ($r -match 'installed for user') { $ok += "$($it.Label)  [$($it.Package)]"; Write-Ok $it.Label }
         else { $failed += "$($it.Label)  [$($it.Package)]  -> $r"; Write-Err2 "$($it.Label): $r" }
     }
@@ -407,7 +494,7 @@ function Show-Health {
     Write-Title "Health check - $($script:Dev.Maker) $($script:Dev.Model)"
     $sim  = (Sh 'getprop gsm.sim.state') -join ''
     $op   = (Sh 'getprop gsm.operator.alpha') -join ''
-    $svc  = @(Sh 'dumpsys telephony.registry' | Where-Object { $_ -match 'mServiceState=' }) | Select-Object -First 1
+    $svc  = @(Sh 'dumpsys telephony.registry' 'Checking mobile network' | Where-Object { $_ -match 'mServiceState=' }) | Select-Object -First 1
     $voice = 'unknown'; $data = 'unknown'
     if ($svc -match 'mVoiceRegState=\d+\((\w+)\)') { $voice = $matches[1] }
     if ($svc -match 'mDataRegState=\d+\((\w+)\)')  { $data  = $matches[1] }
@@ -427,15 +514,14 @@ function Show-Health {
 }
 
 # ---------------------------------------------------------------- main
-Clear-Host
-Write-Host ''
-Write-Host "  adb-debloat $Version  -  remove tracking & bloat from Android (no root)" -ForegroundColor Cyan
+try { Clear-Host } catch { }
+Show-Banner
 if ($DryRun) { Write-Warn2 'DRY RUN - nothing on the device will be changed.' }
 
 $script:Adb = Find-Adb
 if (-not $script:Adb) { $script:Adb = Install-Adb }
 if (-not $script:Adb) { Write-Err2 'ADB is required. Exiting.'; exit 1 }
-Invoke-AdbRaw start-server | Out-Null
+Invoke-Adb -AdbArgs @('start-server') -Message 'Starting ADB' | Out-Null
 Write-Info "ADB: $script:Adb"
 
 if (-not (Select-Device)) { exit 1 }
@@ -449,9 +535,9 @@ switch ($Action) {
 
 while ($true) {
     Write-Title "Device: $($script:Dev.Maker) $($script:Dev.Model)  (Android $($script:Dev.Android))  [$($script:Dev.Serial)]"
-    Write-Host '  [1] Scan & remove tracking / bloat apps'
+    Write-Host '  [1] Kick out tracking / bloat apps'
     Write-Host '  [2] Restrict background battery for apps'
-    Write-Host '  [3] Restore removed apps'
+    Write-Host '  [3] Let apps back in (restore)'
     Write-Host '  [4] Health check (SIM, network, battery)'
     Write-Host '  [5] Switch device'
     Write-Host '  [6] Restart device'

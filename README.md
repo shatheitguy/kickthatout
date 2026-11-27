@@ -1,7 +1,8 @@
-# adb-debloat
+# KickThatOut
 
-Remove Google / manufacturer **tracking and bloat apps** from Android phones and tablets — from a Windows PC, over USB, **no root, no unlocking**.
+Kick Google / manufacturer **tracking and bloat apps** off your Android phone or tablet — from a Windows PC, over USB, **no root, no unlocking**.
 
+- Animated banner, loading spinners and progress bars
 - One command to start — it **installs ADB by itself** if it isn't on your PC (official Google download)
 - **Scans** the device and shows a numbered list — pick with `1,3,5-9`, defaults are **pre-selected**
 - **Report** after every run: what was removed, what failed, what was already removed, what isn't on this device
@@ -16,12 +17,12 @@ Remove Google / manufacturer **tracking and bloat apps** from Android phones and
 Open **PowerShell** and run:
 
 ```powershell
-irm https://raw.githubusercontent.com/shatheitguy/adb-debloat/main/get.ps1 | iex
+irm https://raw.githubusercontent.com/shatheitguy/kickthatout/main/get.ps1 | iex
 ```
 
-This downloads the tool to `%LOCALAPPDATA%\adb-debloat` and starts it. Run the same command again later to update.
+This downloads the tool to `%LOCALAPPDATA%\KickThatOut` and starts it. Run the same command again later to update.
 
-**Or** download the repo (Code → Download ZIP), extract it and double-click **`debloat.cmd`**.
+**Or** download the repo (Code → Download ZIP), extract it and double-click **`kickthatout.cmd`**.
 
 ### On the phone first
 
@@ -32,9 +33,9 @@ This downloads the tool to `%LOCALAPPDATA%\adb-debloat` and starts it. Run the s
 ## Menu
 
 ```
- [1] Scan & remove tracking / bloat apps
+ [1] Kick out tracking / bloat apps
  [2] Restrict background battery for apps
- [3] Restore removed apps
+ [3] Let apps back in (restore)
  [4] Health check (SIM, network, battery)
  [5] Switch device
  [6] Restart device
@@ -79,14 +80,14 @@ See [`packages.csv`](packages.csv) — edit it to add your own. Pre-selected (`P
 ## Command line
 
 ```powershell
-.\debloat.ps1                          # interactive menu
-.\debloat.ps1 -Action debloat          # straight to the remove list
-.\debloat.ps1 -Action debloat -Auto    # remove pre-selected apps, no questions
-.\debloat.ps1 -Action battery          # background battery screen
-.\debloat.ps1 -Action restore          # restore screen
-.\debloat.ps1 -Action health           # SIM / network / battery check
-.\debloat.ps1 -DryRun                  # show what would happen, change nothing
-.\debloat.ps1 -Serial ABC123           # choose a device when several are plugged in
+.\kickthatout.ps1                          # interactive menu
+.\kickthatout.ps1 -Action debloat          # straight to the remove list
+.\kickthatout.ps1 -Action debloat -Auto    # remove pre-selected apps, no questions
+.\kickthatout.ps1 -Action battery          # background battery screen
+.\kickthatout.ps1 -Action restore          # restore screen
+.\kickthatout.ps1 -Action health           # SIM / network / battery check
+.\kickthatout.ps1 -DryRun                  # show what would happen, change nothing
+.\kickthatout.ps1 -Serial ABC123           # choose a device when several are plugged in
 ```
 
 ## Disclaimer
